@@ -17,7 +17,7 @@ class _Section {
 const _sections = [
   _Section(
     'About GenoGuard',
-    'GenoGuard is a student capstone project that helps people understand genotype compatibility before marriage. It gives education, not medical advice. Always confirm your genotype with a hospital, clinic or laboratory.',
+    'GenoGuard is an application that helps people understand genotype compatibility before marriage. It gives education, not medical advice. Always confirm your genotype with a hospital, clinic or laboratory.',
   ),
   _Section(
     'What we collect',
@@ -33,7 +33,7 @@ const _sections = [
   ),
   _Section(
     'Other services we use',
-    'Brevo sends emails such as password reset codes and invites. Google Sign-In is optional. Open-Meteo provides weather tips, and your phone sends it your saved place to get them. Our server runs on Render, a cloud host that may be outside Nigeria and Rwanda.',
+    'Brevo sends emails such as password reset codes and invites. Google Sign-In is optional. Open-Meteo provides weather tips, and your phone sends it your saved place to get them. Our server runs on Render, a cloud host that is outside Nigeria.',
   ),
   _Section(
     'How we protect it',
@@ -49,7 +49,7 @@ const _sections = [
   ),
   _Section(
     'Changes and contact',
-    'If this policy changes, you will be asked to review it again. Questions or requests: CONTACT_EMAIL_HERE.',
+    'If this policy changes, you will be asked to review it again. Questions or requests: Koladeadepoju37@gmail.com.',
   ),
 ];
 
