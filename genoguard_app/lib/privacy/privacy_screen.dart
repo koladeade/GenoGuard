@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../core/auth_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import 'policy_screen.dart';
 
 void openPrivacy(BuildContext context) {
   Navigator.of(
@@ -146,6 +147,11 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
       backTo: '/welcome',
       onBack: () => Navigator.of(context).pop(),
       children: [
+        SecondaryButton(
+          'Read the Privacy Policy',
+          onPressed: () => openPolicy(context),
+        ),
+        const SizedBox(height: 14),
         AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

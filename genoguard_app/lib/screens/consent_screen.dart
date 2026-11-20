@@ -5,6 +5,7 @@ import '../core/auth_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import '../widgets/geno_logo.dart';
+import '../privacy/policy_screen.dart';
 
 const _collected = [
   'Account details: name, email, password (stored hashed)',
@@ -127,7 +128,14 @@ class _ConsentScreenState extends State<ConsentScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 20),
+          TextButton(
+            onPressed: () => openPolicy(context),
+            child: Text(
+              'Read the Privacy Policy',
+              style: AppText.body(16, FontWeight.w600, AppColors.gold),
+            ),
+          ),
+          const SizedBox(height: 8),
           PrimaryButton(
             'I understand, continue',
             onPressed: () {
