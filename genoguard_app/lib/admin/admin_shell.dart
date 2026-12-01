@@ -7,6 +7,7 @@ import '../theme/app_theme.dart';
 import '../widgets/bottom_nav.dart';
 import '../widgets/common.dart';
 import 'admin_api.dart';
+import 'content_tab.dart';
 import 'data_tab.dart';
 import 'overview_tab.dart';
 import 'users_tab.dart';
@@ -14,7 +15,7 @@ import 'users_tab.dart';
 AdminApi adminApi(BuildContext context) =>
     AdminApi(context.read<AuthState>().api.dio);
 
-/// Admin home: Overview, Reports, Users and Data.
+/// Admin home: Overview, Reports, Users, Content and Data.
 class AdminShell extends StatefulWidget {
   const AdminShell({super.key});
 
@@ -30,12 +31,14 @@ class _AdminShellState extends State<AdminShell> {
     (Icons.dashboard_outlined, 'Overview'),
     (Icons.flag_outlined, 'Reports'),
     (Icons.people_outline, 'Users'),
+    (Icons.article_outlined, 'Content'),
     (Icons.insights_outlined, 'Data'),
   ];
   static const _titles = [
     'Overview',
     'Reported content',
     'Users',
+    'Learning content',
     'Research data',
   ];
 
@@ -63,6 +66,7 @@ class _AdminShellState extends State<AdminShell> {
           OverviewTab(tick: _overviewTick, onGoToReports: () => _go(1)),
           const ReportsTab(),
           const UsersTab(),
+          const ContentTab(),
           const DataTab(),
         ],
       ),

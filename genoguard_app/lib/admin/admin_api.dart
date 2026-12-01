@@ -81,7 +81,7 @@ class AdminApi {
         (await dio.get('/admin/research/summary')).data as Map,
       );
 
-  /// 'quiz' or 'usage'. Returns the CSV text.
+  /// 'assessments', 'quiz' (answers saved before assessments were editable) or 'usage'. Returns the CSV text.
   Future<String> exportCsv(String kind) async {
     final r = await dio.get<String>(
       '/admin/research/export',

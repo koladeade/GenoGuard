@@ -58,7 +58,8 @@ class _DataTabState extends State<DataTab> {
     }
   }
 
-  Widget _rating(String title, Map<String, dynamic> m) {
+  /// A bar per rating. [start] is the lowest rating on the scale (counts[0] is for it).
+  Widget _rating(String title, Map<String, dynamic> m, {int start = 1}) {
     final counts = ((m['counts'] as List?) ?? const [])
         .map((e) => (e as num).toInt())
         .toList();
@@ -84,9 +85,9 @@ class _DataTabState extends State<DataTab> {
             child: Row(
               children: [
                 SizedBox(
-                  width: 18,
+                  width: 24,
                   child: Text(
-                    '${i + 1}',
+                    '${start + i}',
                     style: AppText.body(14, FontWeight.w600, AppColors.muted),
                   ),
                 ),
@@ -116,6 +117,40 @@ class _DataTabState extends State<DataTab> {
     );
   }
 
+  Widget _assessmentCard(Map<String, dynamic> a) {
+    final questions = ((a['questions'] as List?) ?? const [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('${a['title']}', style: AppText.body(19, FontWeight.w700)),
+          const SizedBox(height: 4),
+          Text(
+            '${a['submissions']} answers from ${a['participants']} people${a['published'] == true ? '' : ' · draft'}',
+            style: AppText.body(15, FontWeight.w500, AppColors.muted),
+          ),
+          if (questions.isEmpty) ...[
+            const SizedBox(height: 10),
+            Text(
+              'No questions.',
+              style: AppText.body(15, FontWeight.w500, AppColors.muted),
+            ),
+          ],
+          for (final q in questions) ...[
+            const SizedBox(height: 16),
+            _rating(
+              '${q['prompt']}',
+              q,
+              start: (q['scale_min'] as num?)?.toInt() ?? 1,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = _d;
@@ -123,6 +158,9 @@ class _DataTabState extends State<DataTab> {
     final usage = d == null
         ? null
         : Map<String, dynamic>.from(d['usage'] as Map);
+    final assessments = ((d?['assessments'] as List?) ?? const [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
     final events = ((usage?['events'] as List?) ?? const [])
         .map((e) => Map<String, dynamic>.from(e as Map))
         .toList();
@@ -161,33 +199,46 @@ class _DataTabState extends State<DataTab> {
               ),
             )
           else ...[
-            AppCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Knowledge quiz',
-                    style: AppText.body(19, FontWeight.w700),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${quiz!['responses']} answers from ${quiz['participants']} people',
-                    style: AppText.body(15, FontWeight.w500, AppColors.muted),
-                  ),
-                  const SizedBox(height: 16),
-                  _rating(
-                    'Intention to get tested',
-                    Map<String, dynamic>.from(quiz['intention'] as Map),
-                  ),
-                  const SizedBox(height: 16),
-                  _rating(
-                    'Confidence to talk about genotype',
-                    Map<String, dynamic>.from(quiz['confidence'] as Map),
-                  ),
-                ],
+            if (assessments.isEmpty)
+              AppCard(
+                child: Text(
+                  'No assessments yet. Add one in the Content tab.',
+                  style: AppText.body(15, FontWeight.w500, AppColors.muted),
+                ),
               ),
-            ),
-            const SizedBox(height: 14),
+            for (final a in assessments) ...[
+              _assessmentCard(a),
+              const SizedBox(height: 14),
+            ],
+            if (((quiz!['responses'] as num?) ?? 0) > 0) ...[
+              AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Earlier quiz answers',
+                      style: AppText.body(19, FontWeight.w700),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${quiz['responses']} answers from ${quiz['participants']} people, saved before the questions became editable',
+                      style: AppText.body(15, FontWeight.w500, AppColors.muted),
+                    ),
+                    const SizedBox(height: 16),
+                    _rating(
+                      'Intention to get tested',
+                      Map<String, dynamic>.from(quiz['intention'] as Map),
+                    ),
+                    const SizedBox(height: 16),
+                    _rating(
+                      'Confidence to talk about genotype',
+                      Map<String, dynamic>.from(quiz['confidence'] as Map),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+            ],
             AppCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -239,9 +290,18 @@ class _DataTabState extends State<DataTab> {
                   ),
                   const SizedBox(height: 14),
                   SecondaryButton(
+                    _copying == 'assessments'
+                        ? 'Copying...'
+                        : 'Copy assessment answers (CSV)',
+                    onPressed: _copying != null
+                        ? null
+                        : () => _copy('assessments'),
+                  ),
+                  const SizedBox(height: 10),
+                  SecondaryButton(
                     _copying == 'quiz'
                         ? 'Copying...'
-                        : 'Copy quiz answers (CSV)',
+                        : 'Copy earlier quiz answers (CSV)',
                     onPressed: _copying != null ? null : () => _copy('quiz'),
                   ),
                   const SizedBox(height: 10),

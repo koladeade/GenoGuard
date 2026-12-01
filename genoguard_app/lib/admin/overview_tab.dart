@@ -156,7 +156,9 @@ class _OverviewTabState extends State<OverviewTab> {
               children: [
                 Expanded(child: _Stat('Community posts', _n('posts'))),
                 const SizedBox(width: 12),
-                Expanded(child: _Stat('Quiz answers', _n('quiz_responses'))),
+                Expanded(
+                  child: _Stat('Earlier quiz answers', _n('quiz_responses')),
+                ),
               ],
             ),
             const SizedBox(height: 12),
@@ -166,7 +168,12 @@ class _OverviewTabState extends State<OverviewTab> {
                   child: _Stat('Open invitations', _n('open_invitations')),
                 ),
                 const SizedBox(width: 12),
-                const Expanded(child: SizedBox()),
+                Expanded(
+                  child: _Stat(
+                    'Assessment answers',
+                    _n('assessment_submissions'),
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 20),

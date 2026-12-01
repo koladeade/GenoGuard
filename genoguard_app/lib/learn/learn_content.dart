@@ -1,4 +1,7 @@
-/// Article text for the Learn section. Plain data so it is easy to edit.
+/// Learn content models. Articles, sources and assessments come from the API (admins edit them in the
+/// Content tab), so nothing here is hard-coded.
+library;
+
 enum BlockType { heading, paragraph, bullets, note }
 
 class Block {
@@ -14,178 +17,182 @@ class Block {
   final List<String> items;
 }
 
-class Article {
-  const Article({
-    required this.id,
-    required this.title,
-    required this.minutes,
-    required this.blocks,
-  });
-  final String id;
-  final String title;
-  final int minutes;
-  final List<Block> blocks;
+/// Turns an article body into blocks. The body uses a small markdown subset:
+///   `## Heading`, `- bullet` (one per line), `> note`, and anything else is a paragraph.
+/// Blank lines separate blocks; lines of one paragraph or note are joined with spaces.
+List<Block> parseBlocks(String body) {
+  final blocks = <Block>[];
+  final para = <String>[];
+  final note = <String>[];
+  final bullets = <String>[];
+
+  void flush() {
+    if (para.isNotEmpty) blocks.add(Block.paragraph(para.join(' ')));
+    if (note.isNotEmpty) blocks.add(Block.note(note.join(' ')));
+    if (bullets.isNotEmpty) blocks.add(Block.bullets(List.of(bullets)));
+    para.clear();
+    note.clear();
+    bullets.clear();
+  }
+
+  for (final raw in body.replaceAll('\r\n', '\n').split('\n')) {
+    final line = raw.trim();
+    if (line.isEmpty) {
+      flush();
+    } else if (RegExp(r'^#{1,6}\s+').hasMatch(line)) {
+      flush();
+      blocks.add(Block.heading(line.replaceFirst(RegExp(r'^#{1,6}\s+'), '')));
+    } else if (RegExp(r'^[-*]\s+').hasMatch(line)) {
+      if (para.isNotEmpty || note.isNotEmpty) flush();
+      bullets.add(line.replaceFirst(RegExp(r'^[-*]\s+'), ''));
+    } else if (line.startsWith('>')) {
+      if (para.isNotEmpty || bullets.isNotEmpty) flush();
+      note.add(line.substring(1).trim());
+    } else if (bullets.isNotEmpty && raw.startsWith(RegExp(r'\s'))) {
+      // An indented line continues the bullet above it.
+      bullets[bullets.length - 1] = '${bullets.last} $line';
+    } else {
+      if (note.isNotEmpty || bullets.isNotEmpty) flush();
+      para.add(line);
+    }
+  }
+  flush();
+  return blocks;
 }
 
-const kArticles = <Article>[
-  Article(
-    id: 'what-is-scd',
-    title: 'What is sickle cell disease?',
-    minutes: 3,
-    blocks: [
-      Block.paragraph(
-        'Sickle cell disease (SCD) is an inherited condition that affects haemoglobin, the part of red '
-        'blood cells that carries oxygen around the body.',
-      ),
-      Block.paragraph(
-        'Healthy red blood cells are round and flexible. In SCD, many cells become hard and curved like a '
-        'sickle. They can block small blood vessels, and they break down faster than the body can replace them.',
-      ),
-      Block.heading('What it can cause'),
-      Block.bullets([
-        'Sudden, severe pain called a pain crisis, often in the back, chest, arms and legs',
-        'Tiredness and paleness from anaemia',
-        'Infections, especially in young children',
-        'Swollen hands and feet',
-        'Damage to organs over time, such as the lungs, kidneys and eyes, and a risk of stroke',
-      ]),
-      Block.heading('How someone gets it'),
-      Block.paragraph(
-        'You cannot catch sickle cell disease. It is inherited. A child has SCD when both parents pass on '
-        'a sickle gene. A person who carries only one sickle gene (sickle cell trait) is usually healthy '
-        'but can pass the gene on. The "Genotypes explained" article shows how this works.',
-      ),
-      Block.heading('In Nigeria'),
-      Block.paragraph(
-        'Nigeria has more people living with SCD than any other country. The World Health Organization '
-        'estimates that at least 150,000 babies are born with it in Nigeria every year, and researchers '
-        'estimate that about one in three babies born with SCD worldwide is Nigerian. Exact numbers are '
-        'hard to know because there is no national newborn screening.',
-      ),
-      Block.heading('Living well with it'),
-      Block.paragraph(
-        'Treatment and regular care reduce complications and ease pain. A bone marrow transplant can cure '
-        'some people, but it is not an option for everyone. Early diagnosis makes a big difference.',
-      ),
-      Block.note(
-        'This is general information, not medical advice. Talk to a doctor about your own care.',
-      ),
-    ],
-  ),
-  Article(
-    id: 'genotypes',
-    title: 'Genotypes explained',
-    minutes: 4,
-    blocks: [
-      Block.paragraph(
-        'Your genotype is the pair of haemoglobin genes you inherited, one from each parent. A blood test '
-        '(haemoglobin electrophoresis) shows it. It is different from your blood group.',
-      ),
-      Block.heading('The common genotypes'),
-      Block.bullets([
-        'AA: normal haemoglobin. No sickle gene.',
-        'AS: sickle cell trait. A carrier who is usually healthy and can pass on the S gene.',
-        'AC: carries haemoglobin C. Usually healthy and can pass on the C gene.',
-        'SS: sickle cell anaemia, the most common form of SCD.',
-        'SC: another form of SCD. It is often milder than SS but can still cause serious problems.',
-      ]),
-      Block.heading('What children can inherit'),
-      Block.paragraph(
-        'In every pregnancy, each parent passes on one of their two genes by chance. Some examples:',
-      ),
-      Block.bullets([
-        'AS and AS: 25% chance of SS, 50% chance of AS, 25% chance of AA',
-        'AS and SS: 50% chance of SS, 50% chance of AS',
-        'AS and AC: 25% chance each of AA, AS, AC and SC',
-        'SS and SS: every child has SS',
-        'AA and any genotype: no child has SS (a child could still be AS or AC)',
-      ]),
-      Block.paragraph(
-        'The chances are the same in every pregnancy. Earlier children do not change them. You can try any '
-        'pair with the Test compatibility tool.',
-      ),
-      Block.note(
-        'Genotypes typed into the app are not checked. Only a lab test can confirm a genotype.',
-      ),
-    ],
-  ),
-  Article(
-    id: 'test-before-marriage',
-    title: 'Why test before marriage',
-    minutes: 3,
-    blocks: [
-      Block.paragraph(
-        'Many families only learn their genotype after a child is born with sickle cell disease. Testing '
-        'earlier gives couples time to understand the chances and plan.',
-      ),
-      Block.heading('What testing tells you'),
-      Block.paragraph(
-        'A simple blood test shows your genotype. With your partner\'s genotype, you can see the chance of '
-        'sickle cell disease for each pregnancy.',
-      ),
-      Block.heading('Why it helps'),
-      Block.bullets([
-        'Informed choices: you learn the chances before big decisions about marriage or children.',
-        'Early care: a baby diagnosed early can start treatment, vaccines and check-ups that prevent many '
-            'serious problems. Late diagnosis is linked to child deaths.',
-        'Less fear: knowing is easier than guessing.',
-        'Support: genetic counsellors can talk through your options with you.',
-      ]),
-      Block.heading('Two things to remember'),
-      Block.bullets([
-        'A result is not a verdict on a person. Having AS or SS is nothing to be ashamed of, and nobody '
-            'should be treated badly because of it.',
-        'The decision is yours. A counsellor can explain the chances and options, but they do not make '
-            'the choice for you.',
-      ]),
-      Block.heading('How to get tested'),
-      Block.paragraph(
-        'Ask a hospital, clinic or laboratory for a haemoglobin electrophoresis test, or ask your doctor '
-        'where to go. Partners can then compare results privately. Match by QR in this app lets two people '
-        'share genotypes only when both agree.',
-      ),
-      Block.note('This is general information, not medical advice.'),
-    ],
-  ),
-  Article(
-    id: 'pain-crisis',
-    title: 'Managing a pain crisis at home',
-    minutes: 4,
-    blocks: [
-      Block.note(
-        'This is general information. Follow the plan your own doctor gave you, and do not delay care '
-        'if you are unsure.',
-      ),
-      Block.heading('Start early'),
-      Block.paragraph(
-        'At the first signs of pain, act straight away. Do not wait for it to get severe.',
-      ),
-      Block.bullets([
-        'Rest somewhere calm and comfortable.',
-        'Drink water steadily through the day.',
-        'Apply gentle warmth to the painful area. Warm, not hot.',
-        'Take the pain medicine your doctor prescribed, the way they told you to. Do not take medicines '
-            'that were not prescribed for you.',
-        'Keep your body warm. Avoid cold water, cold air and strong air conditioning.',
-        'Log the pain in the Pain tab so you can show your doctor.',
-      ]),
-      Block.heading('Go to hospital straight away if you have'),
-      Block.bullets([
-        'Pain that is worse than usual or does not ease with your prescribed medicine',
-        'A fever of 38.3°C (101°F) or higher',
-        'Chest pain, fast or difficult breathing, or a painful cough',
-        'Signs of a stroke: a drooping face, weakness or numbness in an arm or leg, trouble speaking, a '
-            'sudden severe headache, or sudden loss of vision',
-        'A swollen, hard belly, or sudden paleness with extreme tiredness, especially in children',
-        'A painful erection lasting more than 2 hours',
-      ]),
-      Block.paragraph(
-        'When you arrive, tell the staff that you have sickle cell disease and say your genotype. Bring a '
-        'list of your medicines.',
-      ),
-      Block.note(
-        'In an emergency, go to the nearest hospital. Do not wait to see if it passes.',
-      ),
-    ],
-  ),
-];
+class Article {
+  Article({
+    required this.id,
+    required this.slug,
+    required this.title,
+    required this.minutes,
+    required this.body,
+    this.published = true,
+    this.sortOrder = 0,
+  });
+
+  final String id;
+  final String slug;
+  final String title;
+  final int minutes;
+  final String body;
+  final bool published;
+  final int sortOrder;
+
+  late final List<Block> blocks = parseBlocks(body);
+
+  factory Article.fromJson(Map<String, dynamic> j) => Article(
+    id: j['id'] as String,
+    slug: j['slug'] as String,
+    title: j['title'] as String,
+    minutes: (j['minutes'] as num).toInt(),
+    body: (j['body'] as String?) ?? '',
+    published: j['published'] != false,
+    sortOrder: (j['sort_order'] as num?)?.toInt() ?? 0,
+  );
+}
+
+class LearnSource {
+  LearnSource({
+    required this.id,
+    required this.title,
+    required this.url,
+    this.sortOrder = 0,
+  });
+
+  final String id;
+  final String title;
+  final String url;
+  final int sortOrder;
+
+  factory LearnSource.fromJson(Map<String, dynamic> j) => LearnSource(
+    id: j['id'] as String,
+    title: j['title'] as String,
+    url: j['url'] as String,
+    sortOrder: (j['sort_order'] as num?)?.toInt() ?? 0,
+  );
+}
+
+class AssessmentQuestion {
+  AssessmentQuestion({
+    required this.id,
+    required this.key,
+    required this.prompt,
+    required this.scaleMin,
+    required this.scaleMax,
+    this.lowLabel = '',
+    this.highLabel = '',
+    this.sortOrder = 0,
+  });
+
+  final String id;
+  final String key;
+  final String prompt;
+  final int scaleMin;
+  final int scaleMax;
+  final String lowLabel;
+  final String highLabel;
+  final int sortOrder;
+
+  factory AssessmentQuestion.fromJson(Map<String, dynamic> j) =>
+      AssessmentQuestion(
+        id: j['id'] as String,
+        key: j['key'] as String,
+        prompt: j['prompt'] as String,
+        scaleMin: (j['scale_min'] as num).toInt(),
+        scaleMax: (j['scale_max'] as num).toInt(),
+        lowLabel: (j['low_label'] as String?) ?? '',
+        highLabel: (j['high_label'] as String?) ?? '',
+        sortOrder: (j['sort_order'] as num?)?.toInt() ?? 0,
+      );
+}
+
+class Assessment {
+  Assessment({
+    required this.id,
+    required this.slug,
+    required this.title,
+    this.description = '',
+    this.published = true,
+    this.sortOrder = 0,
+    this.questions = const [],
+  });
+
+  final String id;
+  final String slug;
+  final String title;
+  final String description;
+  final bool published;
+  final int sortOrder;
+  final List<AssessmentQuestion> questions;
+
+  /// "Two quick questions", "5 quick questions".
+  String get countLabel {
+    const words = ['No', 'One', 'Two', 'Three', 'Four', 'Five'];
+    final n = questions.length;
+    final w = n < words.length ? words[n] : '$n';
+    return n == 1 ? '$w quick question' : '$w quick questions';
+  }
+
+  factory Assessment.fromJson(Map<String, dynamic> j) => Assessment(
+    id: j['id'] as String,
+    slug: j['slug'] as String,
+    title: j['title'] as String,
+    description: (j['description'] as String?) ?? '',
+    published: j['published'] != false,
+    sortOrder: (j['sort_order'] as num?)?.toInt() ?? 0,
+    questions: ((j['questions'] as List?) ?? const [])
+        .map(
+          (e) =>
+              AssessmentQuestion.fromJson(Map<String, dynamic>.from(e as Map)),
+        )
+        .toList(),
+  );
+}
+
+/// Turns a title into a short name for URLs and usage logs: "Why test?" -> "why-test".
+String slugify(String s) => s
+    .toLowerCase()
+    .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+    .replaceAll(RegExp(r'^-+|-+$'), '')
+    .replaceAll(RegExp(r'-{2,}'), '-');

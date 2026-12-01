@@ -211,6 +211,8 @@ class AppTextField extends StatefulWidget {
     this.onSubmitted,
     this.maxLength,
     this.showStrength = false,
+    this.minLines,
+    this.maxLines = 1,
   });
 
   final String label;
@@ -225,6 +227,8 @@ class AppTextField extends StatefulWidget {
   final void Function(String)? onSubmitted;
   final int? maxLength;
   final bool showStrength;
+  final int? minLines;
+  final int? maxLines; // ignored for password fields
 
   @override
   State<AppTextField> createState() => _AppTextFieldState();
@@ -244,6 +248,8 @@ class _AppTextFieldState extends State<AppTextField> {
       onFieldSubmitted: widget.onSubmitted,
       validator: widget.validator,
       maxLength: widget.maxLength,
+      minLines: widget.password ? null : widget.minLines,
+      maxLines: widget.password ? 1 : widget.maxLines,
       style: AppText.body(16),
       decoration: InputDecoration(hintText: widget.hint, counterText: ''),
     );

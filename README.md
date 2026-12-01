@@ -69,7 +69,8 @@ GenoGuard/
 ├── README.md
 ├── genoguard-api/                       Node.js + Express 5 + PostgreSQL API
 │   ├── package.json                     Dependencies and npm scripts
-│   ├── schema.sql                       All tables (applied by `npm run migrate`)
+│   ├── schema.sql                       Account, health, community and admin tables (applied by `npm run migrate`)
+│   ├── schema_content.sql               Learn articles, sources and assessments, seeded once (applied by `npm run migrate`)
 │   ├── .env.example                     Environment variable template
 │   ├── src/
 │   │   ├── app.js                       Express setup, security middleware, route mounting
@@ -77,14 +78,17 @@ GenoGuard/
 │   │   ├── db.js                        PostgreSQL connection pool
 │   │   ├── audit.js                     Records admin actions in the audit log
 │   │   ├── mail.js                      Email delivery (Brevo, SMTP or console)
-│   │   ├── migrate.js                   Applies schema.sql
+│   │   ├── migrate.js                   Applies schema.sql then schema_content.sql
+│   │   ├── content-utils.js             Shared helpers for the content and assessment routes
 │   │   ├── seed-admin.js                Creates the admin account
 │   │   └── routes/
 │   │       ├── auth.js                  Register, login, Google, refresh, logout, password reset
 │   │       ├── me.js                    Profile, genotype, consent, account deletion
 │   │       ├── pain.js                  Pain log entries
 │   │       ├── reminders.js             Reminders, daily logs, water counter
-│   │       ├── quiz.js                  Knowledge quiz responses
+│   │       ├── quiz.js                  Original knowledge quiz responses (kept for older app builds)
+│   │       ├── content.js               Learn articles and trusted sources (admins edit)
+│   │       ├── assessments.js           Assessments, rating questions and submitted answers (admins edit)
 │   │       ├── usage.js                 Opt-in usage events
 │   │       ├── qr.js                    QR codes, email invites, claim and confirm
 │   │       ├── community.js             Posts, comments, reports, auto-hide, moderation queue
@@ -96,9 +100,10 @@ GenoGuard/
 │       ├── invites.test.js              44 checks: QR codes and email invites
 │       ├── admin.test.js                34 checks: roles, users, exports, audit log
 │       ├── mail-providers.test.js       18 checks: MailProvider classes and provider selection
+│       ├── content.test.js              121 checks: articles, sources, assessments, answers, exports
 │       ├── support/
 │       │   ├── setup.js                 Swaps real db/auth/mail for test doubles
-│       │   ├── db.js                    In-memory PostgreSQL loaded with schema.sql
+│       │   ├── db.js                    In-memory PostgreSQL loaded with the schema files
 │       │   ├── auth.js                  Header-based test authentication
 │       │   └── mail.js                  Records emails instead of sending them
 │       └── perf/
@@ -192,7 +197,7 @@ createdb genoguard
 cd genoguard-api
 cp .env.example .env     # then set DATABASE_URL and JWT_SECRET (see Configuration)
 npm install
-npm run migrate          # creates the tables ("Schema applied")
+npm run migrate          # creates the tables and the starting Learn content ("Applied schema_content.sql")
 npm run dev              # http://localhost:3000
 ```
 Create an admin account:
@@ -230,8 +235,8 @@ Google sign-in also needs the iOS OAuth client ID and reversed client ID in `gen
 
 | Strategy | Command | Coverage |
 |---|---|---|
-| **Integration tests** (API) | `cd genoguard-api && npm install && npm test` | 163 checks in 5 suites: community, community paging and reports, QR and invites, admin, and the mail providers. Real route files run against an in-memory PostgreSQL loaded with the real schema; auth, database and mail are test doubles. Covers valid, blank, over-long, wrong-role, unauthenticated, expired and repeated inputs |
-| **Unit tests** (Flutter) | `cd genoguard_app && flutter test` | 24 tests: Punnett-square outcomes and risk levels for eight pairings and for all 25 pairs (totals 100%, parent order irrelevant); reminder next-fire time for daily, every-2-hours, one-off and as-needed |
+| **Integration tests** (API) | `cd genoguard-api && npm install && npm test` | 284 checks in 6 suites: community, community paging and reports, QR and invites, admin, the mail providers, and learning content and assessments. Real route files run against an in-memory PostgreSQL loaded with the real schema; auth, database and mail are test doubles. Covers valid, blank, over-long, wrong-role, unauthenticated, expired and repeated inputs |
+| **Unit tests** (Flutter) | `cd genoguard_app && flutter test` | 34 tests: article markdown parsing (including the seeded articles), content models; Punnett-square outcomes and risk levels for eight pairings and for all 25 pairs (totals 100%, parent order irrelevant); reminder next-fire time for daily, every-2-hours, one-off and as-needed |
 | **Device and usability testing** | manual | Release build on a physical iPhone, full flows including error inputs, against the local and deployed APIs |
 | **Performance** | `node tests/perf/latency.js <url> <email> <password>` (from `genoguard-api`, with an SS or SC patient account) | Median and p95 latency at 1, 10 and 25 concurrent requests. For the deployed API use `https://genoguard.onrender.com` and open `/health` first to wake the server |
 
@@ -257,7 +262,7 @@ Results: local p95 at most 14 ms; deployed median 0.4 to 0.6 s with p95 up to 2.
 | Problem | Fix |
 |---|---|
 | "Cannot reach server" on the phone | Open `<API_URL>/health` in the phone's browser to wake the server, then retry. Check that the build used `--dart-define=API_URL=...` (the default is `localhost`) |
-| `npm test` cannot find the schema | The test harness loads every `schema.sql` file in `genoguard-api`; run it from `genoguard-api` |
+| `npm test` cannot find the schema | The test harness loads every `schema*.sql` file in `genoguard-api`; run it from `genoguard-api` |
 | Reset or invite emails do not arrive | Without Brevo / SMTP settings they are printed in the API console. Invites to new users may land in spam until a sending domain is verified |
 | iPhone install fails | Unlock the phone, trust the developer profile, and use a release build. Free signing lasts 7 days |
 

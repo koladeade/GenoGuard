@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import '../core/auth_state.dart';
 import '../core/usage.dart';
 import '../explorer/learn_tab.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import '../widgets/rating_scale.dart';
+import 'content_api.dart';
 import 'learn_content.dart';
 
 /// Opens the full Learn page (articles, sources, quiz) from anywhere, e.g. the patient Profile.
@@ -32,17 +33,17 @@ void openLearn(BuildContext context) {
 }
 
 void openArticle(BuildContext context, Article a) {
-  Usage.log(context, 'learning_open', item: a.id);
+  Usage.log(context, 'learning_open', item: a.slug);
   Navigator.of(
     context,
   ).push(MaterialPageRoute<void>(builder: (_) => ArticleScreen(article: a)));
 }
 
-void openQuiz(BuildContext context) {
-  Usage.log(context, 'learning_open', item: 'quiz');
-  Navigator.of(
-    context,
-  ).push(MaterialPageRoute<void>(builder: (_) => const QuizScreen()));
+void openAssessment(BuildContext context, Assessment a) {
+  Usage.log(context, 'learning_open', item: a.slug);
+  Navigator.of(context).push(
+    MaterialPageRoute<void>(builder: (_) => AssessmentScreen(assessment: a)),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -142,21 +143,23 @@ class _BlockView extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Knowledge quiz: two 5-point ratings, saved with the date and time by the API.
+// Assessment: rating questions loaded from the API, saved with the date and time by the API.
 
-class QuizScreen extends StatefulWidget {
-  const QuizScreen({super.key});
+class AssessmentScreen extends StatefulWidget {
+  const AssessmentScreen({super.key, required this.assessment});
+  final Assessment assessment;
 
   @override
-  State<QuizScreen> createState() => _QuizScreenState();
+  State<AssessmentScreen> createState() => _AssessmentScreenState();
 }
 
-class _QuizScreenState extends State<QuizScreen> {
-  int? _intention;
-  int? _confidence;
+class _AssessmentScreenState extends State<AssessmentScreen> {
+  final Map<String, int> _answers = {};
   bool _busy = false;
   bool _done = false;
   String? _err;
+
+  List<AssessmentQuestion> get _questions => widget.assessment.questions;
 
   Future<void> _submit() async {
     setState(() {
@@ -164,10 +167,7 @@ class _QuizScreenState extends State<QuizScreen> {
       _err = null;
     });
     try {
-      await context.read<AuthState>().api.dio.post(
-        '/quiz',
-        data: {'intention': _intention, 'confidence': _confidence},
-      );
+      await contentApi(context).submit(widget.assessment.id, _answers);
       if (mounted) setState(() => _done = true);
     } catch (e) {
       if (mounted) setState(() => _err = errMsg(e));
@@ -178,130 +178,68 @@ class _QuizScreenState extends State<QuizScreen> {
 
   @override
   Widget build(BuildContext context) {
+    void back() => Navigator.of(context).pop();
     if (_done) {
       return AuthScaffold(
         title: 'Thank you',
         subtitle: 'Your answers were saved.',
-        backTo: '/welcome',
-        onBack: () => Navigator.of(context).pop(),
+        onBack: back,
         children: [
           const SizedBox(height: 8),
-          PrimaryButton('Done', onPressed: () => Navigator.of(context).pop()),
+          PrimaryButton('Done', onPressed: back),
         ],
       );
     }
 
-    final ready = _intention != null && _confidence != null;
+    final a = widget.assessment;
+    final ready =
+        _questions.isNotEmpty &&
+        _questions.every((q) => _answers[q.id] != null);
     return AuthScaffold(
-      title: 'Knowledge quiz',
-      subtitle: 'Two quick questions. There are no wrong answers.',
-      backTo: '/welcome',
-      onBack: () => Navigator.of(context).pop(),
+      title: a.title,
+      subtitle: a.description.isEmpty ? null : a.description,
+      onBack: back,
       children: [
-        _RatingQuestion(
-          question:
-              'How likely are you to get your genotype tested, or to encourage a partner or relative to?',
-          low: 'Not at all likely',
-          high: 'Very likely',
-          value: _intention,
-          onChanged: (v) => setState(() => _intention = v),
-        ),
-        const SizedBox(height: 26),
-        _RatingQuestion(
-          question:
-              'How confident do you feel talking about genotype with a partner or family?',
-          low: 'Not at all confident',
-          high: 'Very confident',
-          value: _confidence,
-          onChanged: (v) => setState(() => _confidence = v),
-        ),
-        const SizedBox(height: 18),
-        Text(
-          'Your answers are saved with today\'s date and time.',
-          style: AppText.body(14, FontWeight.w500, AppColors.muted),
-        ),
-        if (_err != null) ...[
-          const SizedBox(height: 10),
+        if (_questions.isEmpty)
           Text(
-            _err!,
-            style: AppText.body(15, FontWeight.w600, AppColors.error),
+            'There are no questions here yet. Please check back later.',
+            style: AppText.body(16, FontWeight.w500, AppColors.muted),
+          ),
+        for (final q in _questions) ...[
+          RatingScale(
+            question: q.prompt,
+            min: q.scaleMin,
+            max: q.scaleMax,
+            lowLabel: q.lowLabel,
+            highLabel: q.highLabel,
+            value: _answers[q.id],
+            onChanged: (v) => setState(() => _answers[q.id] = v),
+          ),
+          const SizedBox(height: 26),
+        ],
+        if (_questions.isNotEmpty) ...[
+          Text(
+            'Your answers are saved with today\'s date and time.',
+            style: AppText.body(14, FontWeight.w500, AppColors.muted),
+          ),
+          if (_err != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              _err!,
+              style: AppText.body(15, FontWeight.w600, AppColors.error),
+            ),
+          ],
+          const SizedBox(height: 18),
+          Opacity(
+            opacity: ready ? 1 : 0.45,
+            child: PrimaryButton(
+              'Submit',
+              busy: _busy,
+              onPressed: ready && !_busy ? _submit : null,
+            ),
           ),
         ],
-        const SizedBox(height: 18),
-        Opacity(
-          opacity: ready ? 1 : 0.45,
-          child: PrimaryButton(
-            'Submit',
-            busy: _busy,
-            onPressed: ready && !_busy ? _submit : null,
-          ),
-        ),
       ],
     );
   }
-}
-
-class _RatingQuestion extends StatelessWidget {
-  const _RatingQuestion({
-    required this.question,
-    required this.low,
-    required this.high,
-    required this.value,
-    required this.onChanged,
-  });
-  final String question;
-  final String low;
-  final String high;
-  final int? value;
-  final ValueChanged<int> onChanged;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(
-        question,
-        style: AppText.body(18, FontWeight.w700).copyWith(height: 1.35),
-      ),
-      const SizedBox(height: 14),
-      Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          for (var i = 1; i <= 5; i++)
-            GestureDetector(
-              onTap: () => onChanged(i),
-              child: Container(
-                width: 52,
-                height: 52,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: value == i ? AppColors.gold : AppColors.surface,
-                  border: Border.all(
-                    color: value == i ? AppColors.gold : AppColors.border,
-                    width: 1.4,
-                  ),
-                ),
-                child: Text(
-                  '$i',
-                  style: AppText.body(
-                    20,
-                    FontWeight.w700,
-                    value == i ? AppColors.onGold : AppColors.text,
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-      const SizedBox(height: 8),
-      Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(low, style: AppText.body(13, FontWeight.w500, AppColors.muted)),
-          Text(high, style: AppText.body(13, FontWeight.w500, AppColors.muted)),
-        ],
-      ),
-    ],
-  );
 }
