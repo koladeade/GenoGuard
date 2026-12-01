@@ -31,6 +31,7 @@ router.get('/overview', async (_req, res) => {
       [new Date()]
     ),
     quiz_responses: await count(`SELECT count(*) AS n FROM quiz_responses`),
+    assessment_submissions: await count(`SELECT count(*) AS n FROM assessment_submissions`),
   });
 });
 
@@ -116,6 +117,50 @@ router.delete('/users/:id', async (req, res) => {
 
 // ---- Research data --------------------------------------------------------------------------
 
+// Per assessment: how many submissions and people, and for each current question the average and
+// the count of each rating from scale_min to scale_max. Answers to deleted questions are in the export.
+async function assessmentSummary() {
+  const list = (await db.query(`SELECT id, slug, title, published, sort_order, created_at FROM assessments`)).rows;
+  const questions = (
+    await db.query(`SELECT id, assessment_id, key, prompt, scale_min, scale_max, sort_order, created_at FROM assessment_questions`)
+  ).rows;
+  const subs = await db.query(
+    `SELECT assessment_id, count(*) AS n, count(DISTINCT user_id) AS p FROM assessment_submissions GROUP BY assessment_id`
+  );
+  const answers = await db.query(
+    `SELECT question_id, value, count(*) AS n FROM assessment_answers WHERE question_id IS NOT NULL GROUP BY question_id, value`
+  );
+  const subsBy = new Map(subs.rows.map((r) => [r.assessment_id, r]));
+  const byOrder = (a, b) => a.sort_order - b.sort_order || new Date(a.created_at) - new Date(b.created_at);
+  return list.sort(byOrder).map((a) => ({
+    id: a.id,
+    slug: a.slug,
+    title: a.title,
+    published: a.published,
+    submissions: Number(subsBy.get(a.id)?.n || 0),
+    participants: Number(subsBy.get(a.id)?.p || 0),
+    questions: questions
+      .filter((q) => q.assessment_id === a.id)
+      .sort(byOrder)
+      .map((q) => {
+        const mine = answers.rows.filter((r) => r.question_id === q.id);
+        const total = mine.reduce((t, r) => t + Number(r.n), 0);
+        const sum = mine.reduce((t, r) => t + r.value * Number(r.n), 0);
+        const scale = Array.from({ length: q.scale_max - q.scale_min + 1 }, (_, i) => q.scale_min + i);
+        return {
+          id: q.id,
+          key: q.key,
+          prompt: q.prompt,
+          scale_min: q.scale_min,
+          scale_max: q.scale_max,
+          answers: total,
+          average: total ? Math.round((sum / total) * 100) / 100 : null,
+          counts: scale.map((v) => mine.filter((r) => r.value === v).reduce((t, r) => t + Number(r.n), 0)),
+        };
+      }),
+  }));
+}
+
 router.get('/research/summary', async (_req, res) => {
   const quiz = await db.query(`SELECT user_id, intention, confidence FROM quiz_responses`);
   const n = quiz.rows.length;
@@ -123,6 +168,7 @@ router.get('/research/summary', async (_req, res) => {
   const dist = (k) => [1, 2, 3, 4, 5].map((v) => quiz.rows.filter((r) => r[k] === v).length);
   const usage = await db.query(`SELECT event, item, count(*) AS n FROM usage_events GROUP BY event, item`);
   res.json({
+    assessments: await assessmentSummary(),
     quiz: {
       responses: n,
       participants: new Set(quiz.rows.map((r) => r.user_id)).size,
@@ -147,8 +193,8 @@ const csvCell = (v) => {
 const toCsv = (head, rows) => [head, ...rows].map((r) => r.map(csvCell).join(',')).join('\n') + '\n';
 
 router.get('/research/export', async (req, res) => {
-  const k = z.enum(['quiz', 'usage']).safeParse(req.query.kind);
-  if (!k.success) return res.status(400).json({ error: 'kind must be quiz or usage' });
+  const k = z.enum(['quiz', 'usage', 'assessments']).safeParse(req.query.kind);
+  if (!k.success) return res.status(400).json({ error: 'kind must be quiz, usage or assessments' });
   let csv;
   if (k.data === 'quiz') {
     const { rows } = await db.query(
@@ -158,6 +204,38 @@ router.get('/research/export', async (req, res) => {
     csv = toCsv(
       ['participant', 'group', 'intention_1to5', 'confidence_1to5', 'submitted_at'],
       rows.map((r) => [pid(r.user_id), r.role, r.intention, r.confidence, r.created_at])
+    );
+  } else if (k.data === 'assessments') {
+    // One row per answer. Answers to a deleted question keep their key; its scale is then blank.
+    const { rows } = await db.query(
+      `SELECT s.user_id, u.role, a.slug, s.id AS submission_id, x.question_key, x.value,
+              q.scale_min, q.scale_max, q.sort_order, s.created_at
+       FROM assessment_answers x
+       JOIN assessment_submissions s ON s.id = x.submission_id
+       JOIN assessments a ON a.id = s.assessment_id
+       JOIN users u ON u.id = s.user_id
+       LEFT JOIN assessment_questions q ON q.id = x.question_id
+       ORDER BY s.created_at ASC`
+    );
+    rows.sort(
+      (a, b) =>
+        new Date(a.created_at) - new Date(b.created_at) ||
+        String(a.submission_id).localeCompare(String(b.submission_id)) ||
+        (a.sort_order ?? 1e9) - (b.sort_order ?? 1e9)
+    );
+    csv = toCsv(
+      ['participant', 'group', 'assessment', 'submission', 'question', 'value', 'scale_min', 'scale_max', 'submitted_at'],
+      rows.map((r) => [
+        pid(r.user_id),
+        r.role,
+        r.slug,
+        pid(r.submission_id),
+        r.question_key,
+        r.value,
+        r.scale_min,
+        r.scale_max,
+        r.created_at,
+      ])
     );
   } else {
     const { rows } = await db.query(

@@ -48,13 +48,14 @@ for (const file of findSchemaFiles(apiRoot).sort()) {
 }
 
 const REQUIRED = ['posts', 'comments', 'post_reports', 'comment_reports', 'quiz_responses',
-                  'usage_events', 'qr_shares', 'admin_audit'];
+                  'usage_events', 'qr_shares', 'admin_audit', 'content_articles', 'content_sources',
+                  'assessments', 'assessment_questions', 'assessment_submissions', 'assessment_answers'];
 const missing = REQUIRED.filter((t) => {
   try { mem.public.many(`SELECT 1 FROM ${t} LIMIT 1`); return false; } catch (_) { return true; }
 });
 if (missing.length) {
   throw new Error(`Schema is missing tables the tests need: ${missing.join(', ')}. ` +
-                  'Add their CREATE TABLE statements to schema.sql.');
+                  'Add their CREATE TABLE statements to schema.sql or schema_content.sql.');
 }
 
 const { Pool } = mem.adapters.createPg();

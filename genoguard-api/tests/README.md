@@ -2,7 +2,7 @@
 
 These tests run the real Express route files (community, invites/QR, admin) against an
 in-memory PostgreSQL ([pg-mem](https://github.com/oguimbal/pg-mem)) loaded with the project's
-real `schema_*.sql` files. Auth, the database pool and email are replaced by test doubles in
+real `schema.sql` and `schema_content.sql` files. Auth, the database pool and email are replaced by test doubles in
 `tests/support/`, so nothing touches a real database or sends a real email.
 
 ## Run
@@ -21,7 +21,8 @@ npm test
 | `community-paging-reports.test.js` | 29 | feed paging (`before`/`limit`/`has_more`), comment reports, admin report queue |
 | `invites.test.js` | 44 | QR codes and email invites: expiry, claiming, one-time use, remove/cancel, mail failure, limits |
 | `admin.test.js` | 34 | role gating, user list/disable/enable/delete, anonymised CSV export, research summary, audit log |
-| **Total** | **145** | |
+| `content.test.js` | 121 | seeded articles/sources/quiz, one-time seed, admin-only editing of articles, sources, assessments and questions, drafts, submitting answers, locked scales, usage-log slugs, assessment summary and CSV export, audit log |
+| **Total** | **266** | |
 
 Inputs include valid, blank, over-length, wrong-role, unauthenticated, expired and repeated
 requests, so both the expected result and the error response are checked.

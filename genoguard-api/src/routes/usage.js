@@ -3,6 +3,7 @@ const rateLimit = require('express-rate-limit');
 const { z } = require('zod');
 const db = require('../db');
 const { requireAuth } = require('../auth');
+const { SLUG, learningItemExists } = require('../content-utils');
 
 
 router.use(requireAuth);
@@ -18,21 +19,23 @@ const limiter = rateLimit({
   message: { error: 'Too many requests' },
 });
 
-const ITEMS = ['what-is-scd', 'genotypes', 'test-before-marriage', 'pain-crisis', 'quiz'];
-
+// learning_open items are the slug of an article or assessment that exists in the database
+// (the seeded knowledge quiz has the slug 'quiz'). Names only: never text the user typed.
 const eventSchema = z
   .object({
     event: z.enum(['compat_check', 'qr_match', 'learning_open']),
-    item: z.enum(ITEMS).optional(),
+    item: z.string().trim().toLowerCase().max(60).regex(SLUG).optional(),
   })
   .refine((d) => (d.event === 'learning_open') === (d.item !== undefined), {
     message: 'Invalid event',
   });
 
-
 router.post('/', limiter, async (req, res) => {
   const r = eventSchema.safeParse(req.body);
   if (!r.success) return res.status(400).json({ error: 'Invalid event' });
+  if (r.data.item !== undefined && !(await learningItemExists(r.data.item))) {
+    return res.status(400).json({ error: 'Invalid event' });
+  }
   if (req.user.usage_logs_consent === true) {
     await db.query(`INSERT INTO usage_events (user_id, event, item) VALUES ($1, $2, $3)`, [
       req.user.id,

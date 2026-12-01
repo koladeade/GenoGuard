@@ -28,6 +28,8 @@ app.use('/quiz', require('./routes/quiz'));
 app.use('/community', require('./routes/community'));
 app.use('/admin', require('./routes/admin'));
 app.use('/usage', require('./routes/usage'));
+app.use('/content', require('./routes/content'));
+app.use('/assessments', require('./routes/assessments'));
 
 
 app.get('/admin/ping', requireAuth, requireRole('admin'), (_req, res) => res.json({ ok: true }));
